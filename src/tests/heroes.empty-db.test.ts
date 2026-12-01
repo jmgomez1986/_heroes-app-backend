@@ -34,4 +34,24 @@ describe('GET /api/heroes con la DB vacia', () => {
     expect(res.body.elements_per_page).toBe(10);
     expect(res.body.data).toEqual([]);
   });
+
+  it('stats returns zeros with an empty collection', async () => {
+    // Arrange: la coleccion no tiene documentos, asi que el $group de stats
+    // devuelve un array vacio (el caso que revienta si se asume un solo grupo)
+
+    // Act
+    const res = await request(app).get('/api/heroes/stats');
+
+    // Assert: mismos ceros que daba el conteo por query, sin 500
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      total_elements: 0,
+      total_heroes: 0,
+      total_villains: 0,
+      total_anti_heroes: 0,
+      total_active: 0,
+      total_inactive: 0,
+      total_deceased: 0,
+    });
+  });
 });

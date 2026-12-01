@@ -286,25 +286,45 @@ export const addHeroImage = async (req: Request, resp: Response) => {
 
 export const getHeroesStats = async (req: Request, resp: Response) => {
   try {
-    const totalElements = await Hero.countDocuments();
-    const totalHeroes = await Hero.countDocuments({ category: 'Hero' });
-    const totalVillains = await Hero.countDocuments({ category: 'Villain' });
-    const totalAntiHeroes = await Hero.countDocuments({ category: 'Anti-hero' });
-    // Estado: el enum del modelo garantiza que Active + Inactive + Deceased
-    // cierra contra total_elements (no hay valores fuera del dominio).
-    const totalActive = await Hero.countDocuments({ status: 'Active' });
-    const totalInactive = await Hero.countDocuments({ status: 'Inactive' });
-    const totalDeceased = await Hero.countDocuments({ status: 'Deceased' });
+    // Una sola aggregation agrupa por (status, category) y cuenta en el motor:
+    // 1 round trip a Atlas en lugar de 7 countDocuments en serie (cada uno era
+    // un viaje completo a la DB, y juntos dominaban la latencia del endpoint).
+    const groups = await Hero.aggregate<{
+      _id: { status: string; category: string };
+      count: number;
+    }>([
+      { $group: { _id: { status: '$status', category: '$category' }, count: { $sum: 1 } } },
+    ]);
 
-    resp.json({
-      total_elements: totalElements,
-      total_heroes: totalHeroes,
-      total_villains: totalVillains,
-      total_anti_heroes: totalAntiHeroes,
-      total_active: totalActive,
-      total_inactive: totalInactive,
-      total_deceased: totalDeceased,
-    });
+    // El contrato de respuesta no cambia: mismos nombres, mismos valores, y el
+    // total sale de sumar los grupos en vez de un countDocuments extra.
+    const stats = {
+      total_elements: 0,
+      total_heroes: 0,
+      total_villains: 0,
+      total_anti_heroes: 0,
+      total_active: 0,
+      total_inactive: 0,
+      total_deceased: 0,
+    };
+
+    // `category` es texto libre en el modelo: agrupar por valor permite sumar
+    // cualquier categoría sin una query nueva por cada una.
+    for (const { _id, count } of groups) {
+      stats.total_elements += count;
+
+      if (_id.category === 'Hero') stats.total_heroes += count;
+      else if (_id.category === 'Villain') stats.total_villains += count;
+      else if (_id.category === 'Anti-hero') stats.total_anti_heroes += count;
+
+      // Estado: el enum del modelo garantiza que Active + Inactive + Deceased
+      // cierra contra total_elements (no hay valores fuera del dominio).
+      if (_id.status === 'Active') stats.total_active += count;
+      else if (_id.status === 'Inactive') stats.total_inactive += count;
+      else if (_id.status === 'Deceased') stats.total_deceased += count;
+    }
+
+    resp.json(stats);
   } catch (error) {
     // Sin datos que corromper el fallo solo deja sin respuesta al front:
     // mensaje propio del endpoint en vez del 500 generico del handler global
