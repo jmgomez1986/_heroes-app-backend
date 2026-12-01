@@ -21,14 +21,13 @@ API REST para administrar un catálogo de superhéroes: creación, consulta pagi
 3. Levantar en modo desarrollo: `npm run dev`
 4. Verificar: `curl http://localhost:4000/api/heroes`
 
-> **Nota sobre CORS**: la API solo acepta requests con `Origin` en la whitelist. Para probar con curl o Postman (que no envían `Origin`), usar `npm run dev:api`.
+> **Nota sobre CORS**: la API solo acepta requests con `Origin` en la whitelist. Para probar con curl o Postman (que no envían `Origin`), setear `ALLOW_NO_ORIGIN=true` en el `.env`.
 
 ## Scripts
 
 | Comando | Qué hace |
 |---|---|
-| `npm run dev` | Desarrollo con recarga automática (tsx watch). Solo acepta requests con `Origin` del frontend |
-| `npm run dev:api` | Igual que `dev`, pero también acepta requests sin `Origin` (curl, Postman) |
+| `npm run dev` | Desarrollo con recarga automática (tsx watch). Acepta requests sin `Origin` (curl, Postman) si `ALLOW_NO_ORIGIN=true` está en el `.env` |
 | `npm run build` | Compila a JavaScript en `dist/` |
 | `npm start` | Ejecuta la versión compilada desde `dist/` |
 | `npm run seed` | **Pisa** la colección `heroes`: borra los datos actuales y carga los 25 héroes de `src/data/heroes-full-alias.json` (restaurar catálogo) |
@@ -52,6 +51,7 @@ Definidas en `.env` (no se versiona; usar `.env.template` como guía):
 | `MONGODB_URI` | **Sí** | Connection string de MongoDB. Sin esta variable el proceso corta con error claro |
 | `MONGODB_USERNAME` / `MONGODB_PASSWORD` | No | Solo como referencia del user de Atlas; la autenticación viaja dentro del `MONGODB_URI` |
 | `FRONTEND_URL` | Sí | Origen del frontend autorizado por CORS (ej: `http://localhost:5173`) |
+| `ALLOW_NO_ORIGIN` | No (default apagado) | `true` habilita clientes sin header `Origin` (Postman, curl, health checks). Comparación estricta: cualquier otro valor deja la whitelist cerrada |
 | `CLOUDINARY_NAME` | **Sí** (para upload de imágenes) | Cloud name de la cuenta de Cloudinary |
 | `CLOUDINARY_API_KEY` | **Sí** (para upload de imágenes) | API key de Cloudinary |
 | `CLOUDINARY_API_SECRET` | **Sí** (para upload de imágenes) | API secret de Cloudinary (secreto: nunca exponer del lado del front) |
@@ -200,7 +200,7 @@ this.http.post(`${apiUrl}/heroes/${slug}/image`, file, {
 | **Whitelist de campos editables** (nunca copiar `req.body` completo) | Protección contra *mass assignment*: solo los campos autorizados se copian al documento |
 | **Check + índice único en dos capas** | El check a nivel app da mensajes amigables (`409` con detalle); el índice garantiza la invariante siempre |
 | **Comentarios de código en español, mensajes de API en inglés** | Convención del proyecto: el código se lee en español, la API expone mensajes en inglés |
-| **CORS con whitelist y flag `--api`** | En desarrollo solo el origen del frontend consume la API; `dev:api` habilita clientes sin `Origin` para pruebas |
+| **CORS con whitelist y `ALLOW_NO_ORIGIN`** | Solo el origen del frontend consume la API desde un browser; la env var (comparación estricta contra `true`) habilita clientes sin `Origin` (Postman, curl) sin atar la decisión al entorno de ejecución |
 | **CORS-rejected mapeado a `403` dedicado** | El rechazo es una decisión del **cliente** (origin fuera de la whitelist), no un fallo del servidor: el error viaja con el status adjunto (convención de Express) y el errorHandler lo responde `403 'Origin not allowed by CORS.'` sin `console.error` — antes caía como `500 'Internal server error.'`, que es mentira: el servidor está sano |
 | **Imagen como endpoint separado del CRUD** (`POST /heroes/:slug/image`) | Cloudinary es una API externa con su propio dominio de fallas: si la subida falla, el héroe ya existe y el front reintenta solo la imagen. El `POST`/`PATCH` de datos quedan JSON puro, sin multipart |
 | **Imagen como binario crudo (`express.raw`), no multipart** | El body entero es la imagen: no hay que agregar multer/formidable solo para desarmar el sobre multipart. El límite (1MB) lo corta el parser mismo y el handler lo mapea a `413` |
@@ -218,7 +218,7 @@ this.http.post(`${apiUrl}/heroes/${slug}/image`, file, {
 src/
 ├── config/
 │   ├── cloudinary.ts   # Config del SDK de Cloudinary (credenciales del .env)
-│   ├── cors.ts        # Whitelist de orígenes (FRONTEND_URL, flag --api)
+│   ├── cors.ts        # Whitelist de orígenes (FRONTEND_URL, ALLOW_NO_ORIGIN)
 │   └── db.ts          # Conexión a MongoDB via mongoose
 ├── constants/
 │   └── default.constants.ts   # Defaults de paginación y campos editables
