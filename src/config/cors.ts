@@ -13,8 +13,12 @@ if (!frontendUrl) {
   );
 }
 
+// Clientes sin header Origin (Postman, curl, health checks): se habilitan
+// por env var explicita, nunca por el flag CLI `--api`, que solo existe en
+// desarrollo. Comparacion estricta: un valor ambiguo ("TRUE", "1") NO abre
+// la whitelist, porque es un toggle de seguridad y falla cerrado.
 const allowNoOrigin =
-  process.argv.includes('--api') || process.env.NODE_ENV === 'test';
+  process.env.ALLOW_NO_ORIGIN === 'true' || process.env.NODE_ENV === 'test';
 
 export const corsConf: CorsOptions = {
   origin: function (origin, callback) {

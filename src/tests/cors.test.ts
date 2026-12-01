@@ -99,7 +99,7 @@ describe('corsConf origin', () => {
 
   it('rejects no-origin clients when allowNoOrigin is off', async () => {
     // Arrange: la rama que vitest no alcanza: NODE_ENV=development y
-    // sin --api en argv -> la whitelist NO incluye undefined. FRONTEND_URL
+    // sin ALLOW_NO_ORIGIN -> la whitelist NO incluye undefined. FRONTEND_URL
     // stubbeada a proposito: si quedara undefined, quedaria en la
     // whitelist por si misma (bug latente del config, ver nota abajo)
     const conf = await loadCorsConf({
@@ -115,6 +115,42 @@ describe('corsConf origin', () => {
     expect(callback).toHaveBeenCalledTimes(1);
     const [err] = callback.mock.calls[0];
     expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toBe('Error de CORS');
+  });
+
+  it('allows no-origin clients when ALLOW_NO_ORIGIN is "true"', async () => {
+    // Arrange: en produccion no hay flag CLI que pasar; la unica via para
+    // habilitar clientes sin Origin (Postman, curl) es la env var
+    const conf = await loadCorsConf({
+      NODE_ENV: 'production',
+      FRONTEND_URL: 'http://localhost:5173',
+      ALLOW_NO_ORIGIN: 'true',
+    });
+    const callback = vi.fn();
+
+    // Act
+    originFnOf(conf)(undefined, callback);
+
+    // Assert
+    expect(callback).toHaveBeenCalledWith(null, true);
+  });
+
+  it('does not enable no-origin clients for a non-"true" value', async () => {
+    // Arrange: comparacion estricta -> "TRUE" NO abre la whitelist.
+    // Si alguien reemplaza === 'true' por un check truthy, este test lo caza
+    const conf = await loadCorsConf({
+      NODE_ENV: 'production',
+      FRONTEND_URL: 'http://localhost:5173',
+      ALLOW_NO_ORIGIN: 'TRUE',
+    });
+    const callback = vi.fn();
+
+    // Act
+    originFnOf(conf)(undefined, callback);
+
+    // Assert
+    expect(callback).toHaveBeenCalledTimes(1);
+    const [err] = callback.mock.calls[0];
     expect((err as Error).message).toBe('Error de CORS');
   });
 });
