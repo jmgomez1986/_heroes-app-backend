@@ -211,6 +211,7 @@ this.http.post(`${apiUrl}/heroes/${slug}/image`, file, {
 | **Rutas específicas antes que dinámicas** (`/heroes/stats` declarada antes de `/heroes/:slug`) | Express matchea en orden de registro: si la dinámica con parámetro va primera, captura `stats` como slug y el endpoint devolvía `404 Hero not found.` |
 | **Filtros de texto acento-insensitive en la regex, no en la data** | `$regex` ignora la collation de Mongo, y guardar sin acentos degradaría el display (`Capitán América`, `Súper fuerza` en 23 héroes). El query se normaliza y cada letra se expande a sus variantes: la data conserva su grafía y `?name=capitan` igual encuentra `Capitán América` |
 | **Body demasiado grande mapeado a `413` en el error handler global** | `express.raw` (imágenes: 1MB) y `express.json` (default 100KB) cortan fuera del handler; sin el mapeo, Express 5 lo delegaba al error handler y quedaba como `500` engañoso |
+| **Stats calculados con una sola `aggregation`** (`$group` por `status` + `category`) | El endpoint hacía 7 `countDocuments` **en serie**: 7 round trips a Atlas que sumaban ~0,9 s de espera pura (medido en el deploy: 1,53 s contra 0,67 s del listado paginado, con payloads invertidos — 136 B más lento que 3,5 kB). `$group` devuelve la tabla de combinaciones en **un** viaje y el total sale de sumar los grupos, sin query extra. Sin índice: agrupar sobre 25 documentos recorre la colección en microsegundos, y un índice `{ status, category }` recién paga a partir de volúmenes grandes |
 
 ## Estructura del proyecto
 

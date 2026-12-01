@@ -51,9 +51,9 @@ describe('GET /api/heroes/stats', () => {
   });
 
   it('returns 500 with its own message when the DB query fails', async () => {
-    // Arrange: la primera consulta de conteo rechaza (DB caida)
+    // Arrange: la unica query de stats (la aggregation) rechaza (DB caida)
     const spy = vi
-      .spyOn(Hero, 'countDocuments')
+      .spyOn(Hero, 'aggregate')
       .mockRejectedValueOnce(new Error('DB down'));
 
     // Act
