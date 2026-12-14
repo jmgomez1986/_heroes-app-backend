@@ -60,6 +60,14 @@ Definidas en `.env` (no se versiona; usar `.env.template` como guía):
 
 Base URL: `http://localhost:4000/api`
 
+### `GET /health` — Healthcheck público
+
+Fuera del prefijo `/api`: `http://localhost:4000/health` (en producción, `https://<host>/health`). No requiere autenticación ni headers.
+
+**200 OK:** `{ "status": "ok" }`
+
+Se usa para el keep-alive externo: un monitor (cron-job.org) llama cada ~10 minutos para que el plan free de Render no duerma el servicio por inactividad. Es público justamente porque el monitor no tiene token, y está registrado **antes** de `/api` en `src/server.ts` para que siga siéndolo cuando se agregue el middleware de JWT. No consulta MongoDB ni Cloudinary: solo confirma que el proceso responde, así un hipo de la DB no marca el servicio como caído.
+
 ### `GET /heroes` — Listar con paginación
 
 | Query param | Default | Restricción |
@@ -212,6 +220,7 @@ this.http.post(`${apiUrl}/heroes/${slug}/image`, file, {
 | **Filtros de texto acento-insensitive en la regex, no en la data** | `$regex` ignora la collation de Mongo, y guardar sin acentos degradaría el display (`Capitán América`, `Súper fuerza` en 23 héroes). El query se normaliza y cada letra se expande a sus variantes: la data conserva su grafía y `?name=capitan` igual encuentra `Capitán América` |
 | **Body demasiado grande mapeado a `413` en el error handler global** | `express.raw` (imágenes: 1MB) y `express.json` (default 100KB) cortan fuera del handler; sin el mapeo, Express 5 lo delegaba al error handler y quedaba como `500` engañoso |
 | **Stats calculados con una sola `aggregation`** (`$group` por `status` + `category`) | El endpoint hacía 7 `countDocuments` **en serie**: 7 round trips a Atlas que sumaban ~0,9 s de espera pura (medido en el deploy: 1,53 s contra 0,67 s del listado paginado, con payloads invertidos — 136 B más lento que 3,5 kB). `$group` devuelve la tabla de combinaciones en **un** viaje y el total sale de sumar los grupos, sin query extra. Sin índice: agrupar sobre 25 documentos recorre la colección en microsegundos, y un índice `{ status, category }` recién paga a partir de volúmenes grandes |
+| **Healthcheck público y sin dependencias** (`GET /health`) | El monitor externo no tiene credenciales, así que la ruta va antes de `/api` y antes del middleware de JWT. No toca Mongo ni Cloudinary: si la DB falla, el keep-alive igual responde `200` y no genera falsas alarmas |
 
 ## Estructura del proyecto
 
@@ -248,7 +257,8 @@ src/
 │   ├── heroes.delete.test.ts    # DELETE: borrado real + 404
 │   ├── heroes.image.test.ts     # Imagen: 404/415/413/400/500 + 200 con Cloudinary mockeado
 │   ├── errors.test.ts           # errorHandler global: E11000 -> 409, CORS -> 403 y fallback -> 500
-│   └── cors.test.ts             # CORS: whitelist por origin y fail-fast de FRONTEND_URL
-├── server.ts          # Configuración de Express (CORS, JSON, rutas, error handler)
+│   ├── cors.test.ts             # CORS: whitelist por origin y fail-fast de FRONTEND_URL
+│   └── health.test.ts           # Healthcheck público: 200 sin auth (Supertest)
+├── server.ts          # Configuración de Express (CORS, JSON, /health público, rutas, error handler)
 └── index.ts           # Punto de entrada: levanta el server en PORT
 ```
