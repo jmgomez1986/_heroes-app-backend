@@ -12,6 +12,34 @@ import {
 import slug from 'slug';
 import { buildExactFilter, buildTextFilter } from '../helpers/utils.helpers';
 
+// Promesifica el upload_stream de Cloudinary: el buffer se escribe en el
+// stream y la promesa se resuelve con la respuesta (o rechaza con el error).
+// Esto evita el callback anidado y hace que el handler sea async/await
+// lineal con un unico punto de manejo de errores.
+// `publicId` es el identificador COMPLETO del asset (incluye la carpeta:
+// heroes-app/<...>): en la primera subida lo deriva el caller del slug;
+// en las re-subidas viaja el guardado en el schema, que ya la trae. Por
+// eso no se usa el campo `folder` del config: Cloudinary CONCATENA
+// folder + public_id cuando ambos viajan, y prefijaria dos veces
+const uploadToCloudinary = (buffer: Buffer, publicId: string) =>
+  new Promise<UploadApiResponse>((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        // Identidad estable: re-subir el mismo public_id SOBREESCRIBE
+        // el asset anterior, sin importar cuantas veces cambio el slug
+        public_id: publicId,
+        resource_type: 'image',
+      },
+      (error, result) => {
+        if (error || !result) {
+          return reject(error ?? new Error('Cloudinary upload failed'));
+        }
+        resolve(result);
+      },
+    );
+    stream.end(buffer);
+  });
+
 export class HeroesController {
   static addHero = async (req: Request, resp: Response) => {
     const { name, alias } = req.body;
@@ -174,34 +202,6 @@ export class HeroesController {
     resp.json({ msg: 'Hero deleted correctly.' });
   };
 
-  // Promesifica el upload_stream de Cloudinary: el buffer se escribe en el
-  // stream y la promesa se resuelve con la respuesta (o rechaza con el error).
-  // Esto evita el callback anidado y hace que el handler sea async/await
-  // lineal con un unico punto de manejo de errores.
-  // `publicId` es el identificador COMPLETO del asset (incluye la carpeta:
-  // heroes-app/<...>): en la primera subida lo deriva el caller del slug;
-  // en las re-subidas viaja el guardado en el schema, que ya la trae. Por
-  // eso no se usa el campo `folder` del config: Cloudinary CONCATENA
-  // folder + public_id cuando ambos viajan, y prefijaria dos veces
-  static uploadToCloudinary = (buffer: Buffer, publicId: string) =>
-    new Promise<UploadApiResponse>((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream(
-        {
-          // Identidad estable: re-subir el mismo public_id SOBREESCRIBE
-          // el asset anterior, sin importar cuantas veces cambio el slug
-          public_id: publicId,
-          resource_type: 'image',
-        },
-        (error, result) => {
-          if (error || !result) {
-            return reject(error ?? new Error('Cloudinary upload failed'));
-          }
-          resolve(result);
-        },
-      );
-      stream.end(buffer);
-    });
-
   static addHeroImage = async (req: Request, resp: Response) => {
     // En los tipos de Express 5 un param puede venir como string[], se
     // normaliza al primer valor
@@ -263,10 +263,7 @@ export class HeroesController {
         }
       }
 
-      const result = await HeroesController.uploadToCloudinary(
-        buffer,
-        publicId,
-      );
+      const result = await uploadToCloudinary(buffer, publicId);
 
       // El formato lo agrega Cloudinary al public_id, por eso no va en el id.
       // Se guarda el public_id devuelto: es la identidad que las re-subidas

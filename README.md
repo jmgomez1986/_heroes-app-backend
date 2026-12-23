@@ -81,7 +81,7 @@ Se usa para el keep-alive externo: un monitor (cron-job.org) llama cada ~10 minu
 | `category` | — | Exacto (`Hero` \| `Villain` \| `Anti-hero`), case-insensitive (selector en el front); `all` = sin filtro (radio "Todos") |
 | `status` | — | Exacto (`Active` \| `Inactive` \| `Deceased`), case-insensitive; otro valor → `400` |
 
-Los filtros se **combinan** entre sí (AND) y con el paginado (`?name=bruce&elements_per_page=2`), y `total_elements` / `total_pages` reflejan el resultado filtrado, no el dataset completo. Los filtros de texto libre viven en `FILTERABLE_TEXT_FIELDS` y los de valor cerrado en `FILTERABLE_EXACT_FIELDS` (`src/constants/default.constants.ts`): sumar un campo de texto ahí agrega su validación y su filtro sin tocar el handler. La comparación de texto es "contiene", case-insensitive y **acento-insensitive**: `?team=jovenes` encuentra `Jóvenes Titanes` y `?team=los vengadores` encuentra `Vengadores` (el acento lo aporta el documento guardado, no el query). `description` no es filtrable. Un query param fuera de la whitelist se ignora (no filtra, no falla). `category=all` (el radio "Todos" del front) se omite sin importar el casing y devuelve el catálogo completo; los demás filtros siguen aplicando (AND). `all` es exclusivo de `category`: en `status`, cualquier valor fuera del dominio sigue respondiendo `400`.
+Los filtros se **combinan** entre sí (AND) y con el paginado (`?name=bruce&elements_per_page=2`), y `total_elements` / `total_pages` reflejan el resultado filtrado, no el dataset completo. Los filtros de texto libre viven en `FILTERABLE_TEXT_FIELDS` y los de valor cerrado en `FILTERABLE_EXACT_FIELDS` (`src/constants/default.constants.ts`): sumar un campo de texto ahí agrega su validación y su filtro sin tocar el controlador. La comparación de texto es "contiene", case-insensitive y **acento-insensitive**: `?team=jovenes` encuentra `Jóvenes Titanes` y `?team=los vengadores` encuentra `Vengadores` (el acento lo aporta el documento guardado, no el query). `description` no es filtrable. Un query param fuera de la whitelist se ignora (no filtra, no falla). `category=all` (el radio "Todos" del front) se omite sin importar el casing y devuelve el catálogo completo; los demás filtros siguen aplicando (AND). `all` es exclusivo de `category`: en `status`, cualquier valor fuera del dominio sigue respondiendo `400`.
 
 **200 OK:**
 
@@ -207,6 +207,7 @@ this.http.post(`${apiUrl}/heroes/${slug}/image`, file, {
 | **Alias editable, `name` inmutable** | Un héroe evoluciona ("Supermann" → "Superman Prime"), pero su nombre civil no cambia |
 | **Whitelist de campos editables** (nunca copiar `req.body` completo) | Protección contra *mass assignment*: solo los campos autorizados se copian al documento |
 | **Check + índice único en dos capas** | El check a nivel app da mensajes amigables (`409` con detalle); el índice garantiza la invariante siempre |
+| **Controladores por dominio en clases con métodos estáticos** (`HeroesController`) | Cada entidad agrupa los handlers de sus endpoints en una clase propia, en lugar de un archivo plano de constantes; el router queda delgado y solo define rutas y validaciones |
 | **Comentarios de código en español, mensajes de API en inglés** | Convención del proyecto: el código se lee en español, la API expone mensajes en inglés |
 | **CORS con whitelist y `ALLOW_NO_ORIGIN`** | Solo el origen del frontend consume la API desde un browser; la env var (comparación estricta contra `true`) habilita clientes sin `Origin` (Postman, curl) sin atar la decisión al entorno de ejecución |
 | **CORS-rejected mapeado a `403` dedicado** | El rechazo es una decisión del **cliente** (origin fuera de la whitelist), no un fallo del servidor: el error viaja con el status adjunto (convención de Express) y el errorHandler lo responde `403 'Origin not allowed by CORS.'` sin `console.error` — antes caía como `500 'Internal server error.'`, que es mentira: el servidor está sano |
@@ -237,15 +238,15 @@ src/
 │   └── heroes-full-alias.json   # Catálogo de héroes (única fuente de verdad)
 ├── dtos/
 │   └── hero.dto.ts    # Interfaces IHero e IHeroPageResponse
-├── handlers/
-│   └── index.ts       # Lógica de los endpoints (addHero, getHeroes, getHeroBySlug, updateHero, deleteHero, addHeroImage, getHeroesStats)
+├── controllers/
+│   └── HeroesController.ts   # Lógica de los endpoints de heroes como métodos estáticos de la clase
 ├── middleware/
 │   ├── errors.ts      # Error handler global (E11000 -> 409, body grande -> 413, CORS -> 403, resto -> 500)
 │   └── validation.ts  # Respuesta 400 con los errores de express-validator
 ├── models/
 │   └── Hero.ts        # Schema de mongoose (slug con índice único)
 ├── routers/
-│   └── router.ts      # Rutas + validaciones de input por ruta
+│   └── heroesRouter.ts   # Rutas de /api/heroes + validaciones de input, delegando a HeroesController
 ├── tests/
 │   ├── heroes.test.ts           # Validación de GET/POST (400s, sin DB)
 │   ├── heroes.db.test.ts        # Paginación del GET contra Mongo en memoria
