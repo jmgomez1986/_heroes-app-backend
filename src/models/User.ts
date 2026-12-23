@@ -2,12 +2,12 @@ import mongoose, { Schema } from 'mongoose';
 import { IUser } from '../dtos/user.dto';
 
 const userSchema = new Schema<IUser>({
-  firstName: {
+  firstname: {
     type: String,
     required: true,
     trim: true,
   },
-  lastName: {
+  lastname: {
     type: String,
     required: true,
     trim: true,

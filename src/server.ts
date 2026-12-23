@@ -5,6 +5,7 @@ import './models'; // Registra colecciones + índices
 import heroesRouter from './routers/heroesRouter';
 import { corsConf } from './config/cors';
 import { errorHandler } from './middleware/errors';
+import authRouter from './routers/authRouter';
 
 export const app = express();
 
@@ -23,6 +24,7 @@ app.use(cors(corsConf));
 app.use(express.json());
 
 app.use('/api/heroes', heroesRouter);
+app.use('/api/auth', authRouter);
 
 // Error handler global (debe registrarse ultimo)
 app.use(errorHandler);

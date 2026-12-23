@@ -1,8 +1,8 @@
 import type { Types } from 'mongoose';
 
 export interface IUser {
-  firstName: string;
-  lastName: string;
+  firstname: string;
+  lastname: string;
   email: string;
   password: string;
 }
@@ -10,7 +10,7 @@ export interface IUser {
 // Shape seguro para response / payload del JWT: nunca incluye password
 export interface IPublicUser {
   _id: Types.ObjectId;
-  firstName: string;
-  lastName: string;
+  firstname: string;
+  lastname: string;
   email: string;
 }

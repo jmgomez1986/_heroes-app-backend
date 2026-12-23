@@ -1,15 +1,15 @@
 import type { Request, Response } from 'express';
+import type { UploadApiResponse } from 'cloudinary';
+import slug from 'slug';
 import { Hero } from '../models/Hero';
 import { IHeroPageResponse } from '../dtos/hero.dto';
 import cloudinary from '../config/cloudinary';
-import type { UploadApiResponse } from 'cloudinary';
 import {
   ALLOWED_IMAGE_TYPES,
   DEFAULT_ELEMENTS_PER_PAGE,
   DEFAULT_PAGE,
   EDITABLE_FIELDS,
 } from '../constants/default.constants';
-import slug from 'slug';
 import { buildExactFilter, buildTextFilter } from '../helpers/utils.helpers';
 
 // Promesifica el upload_stream de Cloudinary: el buffer se escribe en el

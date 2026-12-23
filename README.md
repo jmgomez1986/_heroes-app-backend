@@ -10,6 +10,7 @@ API REST para administrar un catálogo de superhéroes: creación, consulta pagi
 | TypeScript | Tipado estático (`tsc` para compilar, `tsx` en desarrollo) |
 | MongoDB + mongoose 9 | Persistencia (cluster en MongoDB Atlas) |
 | express-validator | Validación de input en las rutas |
+| bcrypt | Hash de passwords en el servidor (coste 12, límite de 72 bytes) |
 | slug | Generación del slug a partir del alias |
 | Cloudinary | Hosting de las imágenes de los héroes (SDK oficial) |
 | cors | Whitelist de orígenes para el frontend |
@@ -67,6 +68,16 @@ Fuera del prefijo `/api`: `http://localhost:4000/health` (en producción, `https
 **200 OK:** `{ "status": "ok" }`
 
 Se usa para el keep-alive externo: un monitor (cron-job.org) llama cada ~10 minutos para que el plan free de Render no duerma el servicio por inactividad. Es público justamente porque el monitor no tiene token, y está registrado **antes** de `/api` en `src/server.ts` para que siga siéndolo cuando se agregue el middleware de JWT. No consulta MongoDB ni Cloudinary: solo confirma que el proceso responde, así un hipo de la DB no marca el servicio como caído.
+
+### `POST /auth/register` — Crear cuenta
+
+Body: `{ "firstname": "...", "lastname": "...", "email": "...", "password": "..." }`. El email se normaliza a minúsculas y se guarda con índice único `{ email: 1 }`; el password se hashea **en el servidor** con bcrypt (coste 12) y nunca se devuelve en la respuesta. Largo del password: mínimo 8 caracteres, máximo 72 bytes UTF-8 (límite real de bcrypt; verificado con `Buffer.byteLength` porque `isLength` cuenta caracteres, no bytes).
+
+- `201` — creada. Body: `{ "msg": "Account created successfully." }`
+- `400` — validación de entrada. Body: `{ "errors": [ ... ] }`
+- `409` — email ya registrado. Body: `{ "msg": "User already exists with this email." }` (o `{ "msg": "Duplicated value for: email" }` si dos requests concurrentes chocan con el índice único)
+
+> Este endpoint todavía **no emite JWT ni protege `/api/heroes`**: la autenticación se agrega en los próximos pasos.
 
 ### `GET /heroes` — Listar con paginación
 
@@ -237,16 +248,23 @@ src/
 │   ├── catalog.ts      # Dataset tipado con IHero + seedHeroes (con _id explícito)
 │   └── heroes-full-alias.json   # Catálogo de héroes (única fuente de verdad)
 ├── dtos/
-│   └── hero.dto.ts    # Interfaces IHero e IHeroPageResponse
+│   ├── hero.dto.ts    # Interfaces IHero e IHeroPageResponse
+│   └── user.dto.ts    # Interfaces IUser e IPublicUser (sin password)
 ├── controllers/
+│   ├── AuthController.ts     # Registro de usuarios
 │   └── HeroesController.ts   # Lógica de los endpoints de heroes como métodos estáticos de la clase
 ├── middleware/
 │   ├── errors.ts      # Error handler global (E11000 -> 409, body grande -> 413, CORS -> 403, resto -> 500)
 │   └── validation.ts  # Respuesta 400 con los errores de express-validator
 ├── models/
-│   └── Hero.ts        # Schema de mongoose (slug con índice único)
+│   ├── Hero.ts        # Schema de mongoose (slug con índice único)
+│   ├── User.ts        # Schema de mongoose (email único, password select: false)
+│   └── index.ts       # Registro central de modelos (importado por server.ts)
 ├── routers/
+│   ├── authRouter.ts     # Rutas de /api/auth + validaciones de input
 │   └── heroesRouter.ts   # Rutas de /api/heroes + validaciones de input, delegando a HeroesController
+├── utils/
+│   └── auth.ts        # hashPassword / comparePassword sobre bcrypt (coste 12, límite 72 bytes)
 ├── tests/
 │   ├── heroes.test.ts           # Validación de GET/POST (400s, sin DB)
 │   ├── heroes.db.test.ts        # Paginación del GET contra Mongo en memoria
@@ -259,7 +277,10 @@ src/
 │   ├── heroes.image.test.ts     # Imagen: 404/415/413/400/500 + 200 con Cloudinary mockeado
 │   ├── errors.test.ts           # errorHandler global: E11000 -> 409, CORS -> 403 y fallback -> 500
 │   ├── cors.test.ts             # CORS: whitelist por origin y fail-fast de FRONTEND_URL
-│   └── health.test.ts           # Healthcheck público: 200 sin auth (Supertest)
+│   ├── health.test.ts           # Healthcheck público: 200 sin auth (Supertest)
+│   ├── seed-guard.test.ts       # Guarda fail-fast del seed contra la DB de producción
+│   ├── auth-hash.test.ts        # Hash de passwords: round-trip, salt único y límite de 72 bytes
+│   └── auth-register.test.ts    # POST /auth/register: 201, 409 sin fugas y 400s de validación
 ├── server.ts          # Configuración de Express (CORS, JSON, /health público, rutas, error handler)
 └── index.ts           # Punto de entrada: levanta el server en PORT
 ```
