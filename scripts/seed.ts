@@ -4,6 +4,7 @@ import { Hero } from '../src/models/Hero';
 import { connectDB } from '../src/config/db';
 import { seedHeroes } from '../src/data/catalog';
 import cloudinary from '../src/config/cloudinary';
+import { assertSafeSeedTarget } from '../src/helpers/seed-guard';
 
 // La carpeta heroes-app es el namespace EXCLUSIVO de esta app: tras pisar
 // la coleccion, todo asset que quede ahi es huerfano por definicion. El
@@ -25,6 +26,10 @@ const cleanCloudinaryFolder = async (): Promise<void> => {
 };
 
 const seed = async () => {
+  // Fail-fast ANTES de connectDB(): si la URI apunta a la DB de producción,
+  // el seed se niega a correr y no borra ni un documento.
+  assertSafeSeedTarget(process.env.MONGODB_URI);
+
   await connectDB();
 
   // Best-effort, misma politica que deleteHero: el seed JAMAS depende de
