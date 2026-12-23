@@ -77,7 +77,17 @@ Body: `{ "firstname": "...", "lastname": "...", "email": "...", "password": "...
 - `400` — validación de entrada. Body: `{ "errors": [ ... ] }`
 - `409` — email ya registrado. Body: `{ "msg": "User already exists with this email." }` (o `{ "msg": "Duplicated value for: email" }` si dos requests concurrentes chocan con el índice único)
 
-> Este endpoint todavía **no emite JWT ni protege `/api/heroes`**: la autenticación se agrega en los próximos pasos.
+> Este endpoint todavía **no emite JWT ni protege `/api/heroes`**: el middleware de autenticación se agrega en los próximos pasos.
+
+### `POST /auth/login` — Iniciar sesión
+
+Body: `{ "email": "...", "password": "..." }`. El email se normaliza a minúsculas y el password se compara con el hash guardado (bcrypt). Las credenciales viajan en plaintext por HTTPS; **el hash se calcula siempre en el servidor**.
+
+- `200` — OK. Body: `{ "msg": "Login successful.", "response": { "user": { _id, firstname, lastname, email }, "token": "<jwt>" } }`
+- `400` — validación de entrada. Body: `{ "errors": [ ... ] }`
+- `401` — email inexistente o password incorrecto (misma respuesta para ambos, para no revelar si la cuenta existe). Body: `{ "msg": "Invalid credentials." }`
+
+El token JWT se firma con `JWT_SECRET` (`expiresIn: '30d'`) y todavía **no se exige en `/api/heroes`**.
 
 ### `GET /heroes` — Listar con paginación
 
@@ -280,7 +290,8 @@ src/
 │   ├── health.test.ts           # Healthcheck público: 200 sin auth (Supertest)
 │   ├── seed-guard.test.ts       # Guarda fail-fast del seed contra la DB de producción
 │   ├── auth-hash.test.ts        # Hash de passwords: round-trip, salt único y límite de 72 bytes
-│   └── auth-register.test.ts    # POST /auth/register: 201, 409 sin fugas y 400s de validación
+│   ├── auth-register.test.ts    # POST /auth/register: 201, 409 sin fugas y 400s de validación
+│   └── auth-login.test.ts       # POST /auth/login: 200 con JWT verificable, 401 uniforme y 400s
 ├── server.ts          # Configuración de Express (CORS, JSON, /health público, rutas, error handler)
 └── index.ts           # Punto de entrada: levanta el server en PORT
 ```
