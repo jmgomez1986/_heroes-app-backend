@@ -1,15 +1,6 @@
 import { Router } from 'express';
 import { body, query, param } from 'express-validator';
 import { raw } from 'express';
-import {
-  addHero,
-  deleteHero,
-  getHeroBySlug,
-  getHeroes,
-  updateHero,
-  addHeroImage,
-  getHeroesStats,
-} from '../handlers';
 import { handleInputErrors } from '../middleware/validation';
 import {
   HERO_SLUG_PATTERN,
@@ -18,8 +9,9 @@ import {
   FILTERABLE_EXACT_FIELDS,
   FILTERABLE_TEXT_FIELDS,
 } from '../constants/default.constants';
+import { HeroesController } from '../controllers/HeroesController';
 
-export const router = Router();
+const router = Router();
 
 // Contrato de formato del `:slug`, compartido por TODAS las rutas que lo
 // usan (GET, PATCH, DELETE, POST image). `values: 'falsy'`: un slug vacio
@@ -39,7 +31,7 @@ const slugParamRules = () =>
 -------------------- */
 /* GET /api/heroes */
 router.get(
-  '/heroes',
+  '/',
   query('page')
     .optional()
     .isInt({ min: 1 })
@@ -70,18 +62,23 @@ router.get(
     )
     .withMessage(HERO_STATUSES_MESSAGE),
   handleInputErrors,
-  getHeroes,
+  HeroesController.getHeroes,
 );
 /* GET /api/heroes/stats */
 // Devuelve los stats como Total de heroes, Total de Villanos, Total del catalogo
 // Declarada ANTES de /heroes/:slug: Express matchea en orden de registro y
 // si la dinamica va primera, capturaria 'stats' como slug (404 Hero not found)
-router.get('/heroes/stats', getHeroesStats);
+router.get('/stats', HeroesController.getHeroesStats);
 /* GET /api/heroes/:slug */
-router.get('/heroes/:slug', slugParamRules(), handleInputErrors, getHeroBySlug);
+router.get(
+  '/:slug',
+  slugParamRules(),
+  handleInputErrors,
+  HeroesController.getHeroBySlug,
+);
 /* POST /heroes */
 router.post(
-  '/heroes',
+  '/',
   body('name').notEmpty().withMessage('Name is required'),
   body('alias').notEmpty().withMessage('Alias is required'),
   body('description').notEmpty().withMessage('Description is required'),
@@ -95,11 +92,11 @@ router.post(
   body('category').notEmpty().withMessage('Category is required'),
   body('universe').notEmpty().withMessage('Universe is required'),
   handleInputErrors,
-  addHero,
+  HeroesController.addHero,
 );
 /* PATCH /api/heroes/:slug */
 router.patch(
-  '/heroes/:slug',
+  '/:slug',
   slugParamRules(),
   body('description')
     .optional()
@@ -126,27 +123,29 @@ router.patch(
     .isArray({ min: 0 })
     .withMessage('Powers must be an array'),
   handleInputErrors,
-  updateHero,
+  HeroesController.updateHero,
 );
 /* DELETE /api/:slug */
 router.delete(
-  '/heroes/:slug',
+  '/:slug',
   slugParamRules(),
   // Fix: sin esto, los errores de validacion nunca se chequeaban y el
   // handler corria igual (un slug mal formado devolvia 404 en vez de 400)
   handleInputErrors,
-  deleteHero,
+  HeroesController.deleteHero,
 );
 /* POST /api/heroes/:slug/image */
 // Upload de imagen del hero: binario crudo como body (no multipart).
 // El límite lo corta el parser mismo: si pasa 1mb, lanza error demasiado grande.
 router.post(
-  '/heroes/:slug/image',
+  '/:slug/image',
   slugParamRules(),
   raw({
     type: ['image/png', 'image/jpeg'], // solo acepta ese Content-Type, el resto da 415
     limit: '1mb', // misma regla que muestra el front
   }),
   handleInputErrors,
-  addHeroImage,
+  HeroesController.addHeroImage,
 );
+
+export default router;

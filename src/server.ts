@@ -1,7 +1,7 @@
 import express from 'express';
 import 'dotenv/config';
 import cors from 'cors';
-import { router } from './routers/router';
+import heroesRouter from './routers/heroesRouter';
 import { corsConf } from './config/cors';
 import { errorHandler } from './middleware/errors';
 
@@ -21,7 +21,7 @@ app.use(cors(corsConf));
 // Leer datos del body de la request
 app.use(express.json());
 
-app.use('/api', router);
+app.use('/api/heroes', heroesRouter);
 
 // Error handler global (debe registrarse ultimo)
 app.use(errorHandler);
