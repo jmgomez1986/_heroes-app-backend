@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { bold, green, red } from 'colors/safe';
 
 export const connectDB = async () => {
   try {
@@ -10,14 +11,20 @@ export const connectDB = async () => {
     }
     const connection = await mongoose.connect(uri);
     console.log(
-      `MongoDB connected: ${connection.connection.host}:${connection.connection.port}`,
+      green(
+        bold(
+          `MongoDB connected: ${connection.connection.host}:${connection.connection.port}`,
+        ),
+      ),
     );
   } catch (error) {
     // `unknown` obliga a acotar antes de leer: `error.message` directo en
     // un catchAny es uno de los any mas famosos de TypeScript. El mensaje
     // del fallo de conexion vive en Error, pero nada garantiza que lo que
     // se lanzo sea uno: se degrada con gracia si no lo es
-    console.log(error instanceof Error ? error.message : String(error));
+    console.log(
+      red(bold(error instanceof Error ? error.message : String(error))),
+    );
     process.exit(1);
   }
 };

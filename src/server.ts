@@ -1,6 +1,7 @@
 import express from 'express';
 import 'dotenv/config';
 import cors from 'cors';
+import './models'; // Registra colecciones + índices
 import heroesRouter from './routers/heroesRouter';
 import { corsConf } from './config/cors';
 import { errorHandler } from './middleware/errors';
