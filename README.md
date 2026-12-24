@@ -92,6 +92,13 @@ Body: `{ "email": "...", "password": "..." }`. El email se normaliza a minúscul
 
 El token JWT se firma con `JWT_SECRET` (`expiresIn: '30d'`) y se envía en el header `Authorization: Bearer <token>`. Todavía **no se exige en `/api/heroes`**.
 
+### `GET /auth/me` — Usuario actual
+
+Requiere `Authorization: Bearer <token>`. El middleware `authenticate` valida el JWT y carga el usuario desde la DB.
+
+- `200` — OK. Body: `{ "_id": "...", "firstname": "...", "lastname": "...", "email": "..." }` (sin `password`)
+- `401` — header faltante (`{ "msg": "Not authorized." }`) o token inválido/expirado/usuario inexistente (`{ "msg": "Invalid token." }`)
+
 ### `GET /heroes` — Listar con paginación
 
 | Query param | Default | Restricción |
@@ -264,7 +271,7 @@ src/
 │   ├── hero.dto.ts    # Interfaces IHero e IHeroPageResponse
 │   └── user.dto.ts    # Interfaces IUser e IPublicUser (sin password)
 ├── controllers/
-│   ├── AuthController.ts     # Registro y login
+│   ├── AuthController.ts     # Registro, login y usuario actual
 │   └── HeroesController.ts   # Lógica de los endpoints de heroes como métodos estáticos de la clase
 ├── middleware/
 │   ├── auth.ts        # authenticate: valida Bearer JWT y carga req.user
@@ -289,7 +296,8 @@ src/
 │   ├── controllers/
 │   │   ├── auth/
 │   │   │   ├── auth-register.test.ts  # 201, 409 sin fugas y 400s de validación
-│   │   │   └── auth-login.test.ts     # 200 con JWT verificable, 401 uniforme y 400s
+│   │   │   ├── auth-login.test.ts     # 200 con JWT verificable, 401 uniforme y 400s
+│   │   │   └── auth-me.test.ts        # 401 sin/invalid token, 200 sin password
 │   │   └── heroes/                # Suite del CRUD, filtros, stats, paginación e imagen
 │   ├── middleware/
 │   │   ├── auth.test.ts           # authenticate: esquema, token inválido/expirado,usuario borrado

@@ -3,6 +3,7 @@ import { body } from 'express-validator';
 import { AuthController } from '../controllers/AuthController';
 import { handleInputErrors } from '../middleware/validation';
 import { MAX_PASSWORD_BYTES } from '../utils/auth';
+import { authenticate } from '../middleware/auth';
 
 const router = Router();
 
@@ -46,5 +47,8 @@ router.post(
   handleInputErrors,
   AuthController.login,
 );
+
+// /api/auth/me
+router.get('/me', authenticate, AuthController.getMe);
 
 export default router;
