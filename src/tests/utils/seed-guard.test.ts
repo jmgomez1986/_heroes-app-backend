@@ -3,7 +3,7 @@ import {
   assertSafeSeedTarget,
   databaseNameOf,
   PRODUCTION_DB_NAME,
-} from '../helpers/seed-guard';
+} from '../../utils/seed-guard';
 
 const prodReplicaSetUri =
   'mongodb://heroes_user:secret@ac-captlx4-shard-00-00.ycpjepp.mongodb.net:27017,' +

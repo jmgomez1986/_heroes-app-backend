@@ -11,6 +11,7 @@ API REST para administrar un catálogo de superhéroes: creación, consulta pagi
 | MongoDB + mongoose 9 | Persistencia (cluster en MongoDB Atlas) |
 | express-validator | Validación de input en las rutas |
 | bcrypt | Hash de passwords en el servidor (coste 12, límite de 72 bytes) |
+| jsonwebtoken | Firma y verificación del JWT de sesión (`JWT_SECRET`) |
 | slug | Generación del slug a partir del alias |
 | Cloudinary | Hosting de las imágenes de los héroes (SDK oficial) |
 | cors | Whitelist de orígenes para el frontend |
@@ -38,7 +39,9 @@ API REST para administrar un catálogo de superhéroes: creación, consulta pagi
 - `npm run test` — corre la suite completa (vitest + supertest)
 - `npm run test:coverage` — ídem + reporte HTML en `coverage/` (abrir `coverage/index.html`)
 
-Los tests **no tocan la base de datos real**: los casos que consultan datos corren contra una **MongoDB en memoria** (`mongodb-memory-server`) que se crea y destruye con la suite. `NODE_ENV=test` (lo setea Vitest automáticamente) habilita el CORS para clientes sin `Origin`.
+Los tests **no tocan la base de datos real**: los casos que consultan datos corren contra una **MongoDB en memoria** (`mongodb-memory-server`) que se crea y destruye con la suite. `NODE_ENV=test` (lo setea Vitest automáticamente) habilita el CORS para clientes sin `Origin`, y `vitest.config.ts` setea un `JWT_SECRET` de test para que `src/utils/jwt.ts` cargue sin usar el secreto real.
+
+La carpeta `src/tests/` **espeja la estructura de `src/`**: los tests de `config/`, `controllers/`, `middleware/` y `utils/` viven en la misma subruta que el archivo que prueban, y `server.test.ts` cubre el `server.ts` raíz.
 
 Cobertura actual: validación de GET/POST (`400` con mensajes exactos, incluida la acumulación de errores), paginación completa del GET (defaults, ventanas exactas por `_id`, última página parcial, página inexistente con metadata intacta y colección vacía), **GET por slug** (200 con el documento sin `__v`, 404 con slug bien formado inexistente, 400 por slug requerido-vacío y por cada variante de formato inválido), **stats** (totales del catálogo por categoría —incluida `Anti-hero`— y por estado, 500 con mensaje propio si la consulta falla y la ruta no sombreada por `/:slug`), **filtros de texto libre** (`name`/`alias`/`team`/`universe` con contains, normalización de acentos y artículo inicial), **filtros de valor cerrado** (`category`/`status` exactos, case-insensitive, omisión de `all` solo en category, 400 por status fuera del dominio), combinación AND entre filtros y paginado, y params fuera de la whitelist ignorados, ciclo de vida completo del CRUD contra Mongo en memoria — **POST** (201 con slug generado desde el alias, documento completo, persistencia, conflictos 409 por name/alias/slug), **PATCH** (semántica parcial, `name` inmutable, regeneración de slug por cambio de alias con invalidación de la URL vieja, 409 por colisión con otro héroe, casing que conserva el slug, 404) y **DELETE** (borrado real verificado en la colección y 404) — y subida de **imagen** (404, 415 por content-type, 400 por body vacío, 413 por el límite de 1MB del parser, 500 si Cloudinary falla dejando el héroe intacto, y 200 con la URL persistida; Cloudinary se **mockea** por ser un servicio externo de pago, todo lo demás corre real).
 
@@ -77,7 +80,7 @@ Body: `{ "firstname": "...", "lastname": "...", "email": "...", "password": "...
 - `400` — validación de entrada. Body: `{ "errors": [ ... ] }`
 - `409` — email ya registrado. Body: `{ "msg": "User already exists with this email." }` (o `{ "msg": "Duplicated value for: email" }` si dos requests concurrentes chocan con el índice único)
 
-> Este endpoint todavía **no emite JWT ni protege `/api/heroes`**: el middleware de autenticación se agrega en los próximos pasos.
+> Este endpoint no emite JWT: el token se obtiene con `POST /auth/login`.
 
 ### `POST /auth/login` — Iniciar sesión
 
@@ -87,7 +90,7 @@ Body: `{ "email": "...", "password": "..." }`. El email se normaliza a minúscul
 - `400` — validación de entrada. Body: `{ "errors": [ ... ] }`
 - `401` — email inexistente o password incorrecto (misma respuesta para ambos, para no revelar si la cuenta existe). Body: `{ "msg": "Invalid credentials." }`
 
-El token JWT se firma con `JWT_SECRET` (`expiresIn: '30d'`) y todavía **no se exige en `/api/heroes`**.
+El token JWT se firma con `JWT_SECRET` (`expiresIn: '30d'`) y se envía en el header `Authorization: Bearer <token>`. Todavía **no se exige en `/api/heroes`**.
 
 ### `GET /heroes` — Listar con paginación
 
@@ -261,9 +264,10 @@ src/
 │   ├── hero.dto.ts    # Interfaces IHero e IHeroPageResponse
 │   └── user.dto.ts    # Interfaces IUser e IPublicUser (sin password)
 ├── controllers/
-│   ├── AuthController.ts     # Registro de usuarios
+│   ├── AuthController.ts     # Registro y login
 │   └── HeroesController.ts   # Lógica de los endpoints de heroes como métodos estáticos de la clase
 ├── middleware/
+│   ├── auth.ts        # authenticate: valida Bearer JWT y carga req.user
 │   ├── errors.ts      # Error handler global (E11000 -> 409, body grande -> 413, CORS -> 403, resto -> 500)
 │   └── validation.ts  # Respuesta 400 con los errores de express-validator
 ├── models/
@@ -274,24 +278,27 @@ src/
 │   ├── authRouter.ts     # Rutas de /api/auth + validaciones de input
 │   └── heroesRouter.ts   # Rutas de /api/heroes + validaciones de input, delegando a HeroesController
 ├── utils/
-│   └── auth.ts        # hashPassword / comparePassword sobre bcrypt (coste 12, límite 72 bytes)
-├── tests/
-│   ├── heroes.test.ts           # Validación de GET/POST (400s, sin DB)
-│   ├── heroes.db.test.ts        # Paginación del GET contra Mongo en memoria
-│   ├── heroes.get-by-slug.test.ts # GET por slug: 200, 404 y 400s de formato/requerido
-│   ├── heroes.stats.test.ts       # GET stats: totales, 500 propio y ruta no sombreada
-│   ├── heroes.empty-db.test.ts  # Edge: colección vacía (metadata en cero)
-│   ├── heroes.create.test.ts    # POST: feliz (201) + conflictos (409)
-│   ├── heroes.update.test.ts    # PATCH: parcial, name inmutable, slug, colisiones
-│   ├── heroes.delete.test.ts    # DELETE: borrado real + 404
-│   ├── heroes.image.test.ts     # Imagen: 404/415/413/400/500 + 200 con Cloudinary mockeado
-│   ├── errors.test.ts           # errorHandler global: E11000 -> 409, CORS -> 403 y fallback -> 500
-│   ├── cors.test.ts             # CORS: whitelist por origin y fail-fast de FRONTEND_URL
-│   ├── health.test.ts           # Healthcheck público: 200 sin auth (Supertest)
-│   ├── seed-guard.test.ts       # Guarda fail-fast del seed contra la DB de producción
-│   ├── auth-hash.test.ts        # Hash de passwords: round-trip, salt único y límite de 72 bytes
-│   ├── auth-register.test.ts    # POST /auth/register: 201, 409 sin fugas y 400s de validación
-│   └── auth-login.test.ts       # POST /auth/login: 200 con JWT verificable, 401 uniforme y 400s
+│   ├── auth.ts        # hashPassword / comparePassword sobre bcrypt (coste 12, límite 72 bytes)
+│   ├── filters.ts     # Filtros de query string contra whitelists (acentos, escape, all)
+│   ├── jwt.ts         # generateJWT / decodedJWT, fail-fast de JWT_SECRET
+│   └── seed-guard.ts  # Guarda fail-fast del seed contra la DB de producción
+├── tests/             # Espeja la estructura de src/
+│   ├── server.test.ts             # Healthcheck público: 200 sin auth (Supertest)
+│   ├── config/
+│   │   └── cors.test.ts           # CORS: whitelist por origin y fail-fast de FRONTEND_URL
+│   ├── controllers/
+│   │   ├── auth/
+│   │   │   ├── auth-register.test.ts  # 201, 409 sin fugas y 400s de validación
+│   │   │   └── auth-login.test.ts     # 200 con JWT verificable, 401 uniforme y 400s
+│   │   └── heroes/                # Suite del CRUD, filtros, stats, paginación e imagen
+│   ├── middleware/
+│   │   ├── auth.test.ts           # authenticate: esquema, token inválido/expirado,usuario borrado
+│   │   └── errors.test.ts         # errorHandler global: E11000 -> 409, CORS -> 403 y fallback -> 500
+│   └── utils/
+│       ├── auth.test.ts           # Hash: round-trip, salt único y límite de 72 bytes
+│       ├── filters.test.ts        # Escape de regex, acentos, artículo inicial y category=all
+│       ├── jwt.test.ts            # Firma/verificación y fail-fast de JWT_SECRET
+│       └── seed-guard.test.ts     # Guarda del seed contra producción
 ├── server.ts          # Configuración de Express (CORS, JSON, /health público, rutas, error handler)
 └── index.ts           # Punto de entrada: levanta el server en PORT
 ```

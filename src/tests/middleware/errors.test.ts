@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterAll } from 'vitest';
 import { MongoServerError } from 'mongodb';
 import type { Request, Response } from 'express';
-import { errorHandler } from '../middleware/errors';
+import { errorHandler } from '../../middleware/errors';
 
 // Por que este SI es un test unitario legítimo (a diferencia de las ramas
 // Array.isArray del addHeroImage): el CONTRATO del errorHandler es la

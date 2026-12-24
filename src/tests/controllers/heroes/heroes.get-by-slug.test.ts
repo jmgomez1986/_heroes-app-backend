@@ -2,10 +2,9 @@ import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { app } from '../server';
-import { Hero } from '../models/Hero';
-import { catalogHeroes, seedHeroes } from '../data/catalog';
-import { IHero } from '../dtos/hero.dto';
+import { app } from '../../../server';
+import { Hero } from '../../../models/Hero';
+import { catalogHeroes, seedHeroes } from '../../../data/catalog';
 
 let mongo: MongoMemoryServer;
 

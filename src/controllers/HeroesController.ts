@@ -10,7 +10,7 @@ import {
   DEFAULT_PAGE,
   EDITABLE_FIELDS,
 } from '../constants/default.constants';
-import { buildExactFilter, buildTextFilter } from '../helpers/utils.helpers';
+import { buildExactFilter, buildTextFilter } from '../utils/filters';
 
 // Promesifica el upload_stream de Cloudinary: el buffer se escribe en el
 // stream y la promesa se resuelve con la respuesta (o rechaza con el error).

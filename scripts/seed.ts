@@ -4,7 +4,7 @@ import { Hero } from '../src/models/Hero';
 import { connectDB } from '../src/config/db';
 import { seedHeroes } from '../src/data/catalog';
 import cloudinary from '../src/config/cloudinary';
-import { assertSafeSeedTarget } from '../src/helpers/seed-guard';
+import { assertSafeSeedTarget } from '../src/utils/seed-guard';
 
 // La carpeta heroes-app es el namespace EXCLUSIVO de esta app: tras pisar
 // la coleccion, todo asset que quede ahi es huerfano por definicion. El

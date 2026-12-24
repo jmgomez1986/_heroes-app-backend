@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import request from 'supertest';
-import { app } from '../server';
-import { Hero } from '../models/Hero';
+import { app } from '../../../server';
+import { Hero } from '../../../models/Hero';
 
 describe('GET /api/heroes', () => {
   it.each(['0', '-1', 'abc'])('returns 400 when page is %s', async (page) => {

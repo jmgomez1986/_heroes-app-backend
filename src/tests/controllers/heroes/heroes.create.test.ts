@@ -2,10 +2,10 @@ import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { app } from '../server';
-import { Hero } from '../models/Hero';
-import { catalogHeroes, seedHeroes } from '../data/catalog';
-import { IHero } from '../dtos/hero.dto';
+import { app } from '../../../server';
+import { Hero } from '../../../models/Hero';
+import { catalogHeroes, seedHeroes } from '../../../data/catalog';
+import { IHero } from '../../../dtos/hero.dto';
 
 let mongo: MongoMemoryServer;
 
@@ -87,17 +87,15 @@ describe('POST /api/heroes', () => {
 
   it('persists the created hero in the database', async () => {
     // Arrange: creamos un heroe DEDICADO a este test...
-    const res = await request(app)
-      .post('/api/heroes')
-      .send({
-        name: 'James Howlett',
-        alias: 'Wolverine',
-        description: 'The best there is at what he does.',
-        team: 'X-Men',
-        status: 'Active',
-        category: 'Hero',
-        universe: 'Marvel',
-      });
+    const res = await request(app).post('/api/heroes').send({
+      name: 'James Howlett',
+      alias: 'Wolverine',
+      description: 'The best there is at what he does.',
+      team: 'X-Men',
+      status: 'Active',
+      category: 'Hero',
+      universe: 'Marvel',
+    });
     expect(res.status).toBe(201);
 
     // ...y verificamos la persistencia leyendo la DB con el mismo

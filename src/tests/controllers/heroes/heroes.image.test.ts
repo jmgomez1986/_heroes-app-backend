@@ -4,18 +4,18 @@ import mongoose from 'mongoose';
 import request from 'supertest';
 import { Transform } from 'stream';
 import type { UploadApiResponse, UploadResponseCallback } from 'cloudinary';
-import { app } from '../server';
-import { Hero } from '../models/Hero';
-import { catalogHeroes, seedHeroes } from '../data/catalog';
-import { IHero } from '../dtos/hero.dto';
-import cloudinary from '../config/cloudinary';
+import { app } from '../../../server';
+import { Hero } from '../../../models/Hero';
+import { catalogHeroes, seedHeroes } from '../../../data/catalog';
+import { IHero } from '../../../dtos/hero.dto';
+import cloudinary from '../../../config/cloudinary';
 
 // Mock del UNICO servicio externo del proyecto. Cloudinary es de pago:
 // nunca se golpea en tests. Todo lo demas corre real (Mongo en memoria,
 // express.raw, error handler) para que un fallo sea de NUESTRO codigo.
 // vi.mock se hoistea al tope del archivo: el factory reemplaza el modulo
 // ANTES de que server.ts lo importe
-vi.mock('../config/cloudinary', () => ({
+vi.mock('../../../config/cloudinary', () => ({
   default: {
     uploader: {
       upload_stream: vi.fn(),
@@ -114,9 +114,7 @@ const mockUploadStreamSuccess = (response: UploadResponse) => {
     const callback = streamCallbackOf(args);
     // El callback de Cloudinary no acepta null como error (es
     // `err?: UploadApiErrorResponse`): el "no error" es undefined
-    return endOfStream(() =>
-      callback(undefined, uploadResponseOf(response)),
-    );
+    return endOfStream(() => callback(undefined, uploadResponseOf(response)));
   });
   return uploadStreamMock;
 };
@@ -413,9 +411,7 @@ describe('POST /api/heroes/:slug/image', () => {
     // Arrange: la politica deliberada: el borrado del heroe JAMAS
     // depende de Cloudinary. El log capturado nombra el public_id para
     // limpieza manual (el doc ya se borro: el id vive solo en el log)
-    const consoleSpy = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => {});
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const ravenUrl = 'https://res.cloudinary.com/heroes-app/raven.png';
     mockUploadStreamSuccess({
       public_id: 'heroes-app/raven',

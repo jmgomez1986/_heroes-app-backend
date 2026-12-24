@@ -2,9 +2,9 @@ import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { app } from '../server';
-import { User } from '../models';
-import { comparePassword } from '../utils/auth';
+import { app } from '../../../server';
+import { User } from '../../../models';
+import { comparePassword } from '../../../utils/auth';
 
 let mongo: MongoMemoryServer;
 

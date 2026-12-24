@@ -2,11 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { Hero } from '../models/Hero';
-import { catalogHeroes, seedHeroes } from '../data/catalog';
-import { IHero } from '../dtos/hero.dto';
-import { HERO_STATUSES_MESSAGE } from '../constants/default.constants';
-import { app } from '../server';
+import { Hero } from '../../../models/Hero';
+import { catalogHeroes, seedHeroes } from '../../../data/catalog';
+import { IHero } from '../../../dtos/hero.dto';
+import { HERO_STATUSES_MESSAGE } from '../../../constants/default.constants';
+import { app } from '../../../server';
 
 let mongo: MongoMemoryServer;
 
@@ -29,17 +29,18 @@ afterAll(async () => {
 // backend (sin acentos, minusculas) para que el esperado mida la semantica
 // real del filtro.
 const fold = (value: string) =>
-  value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 
 const matchesName = (term: string) =>
-  catalogHeroes.filter((hero: IHero) =>
-    fold(hero.name).includes(fold(term)),
-  ).length;
+  catalogHeroes.filter((hero: IHero) => fold(hero.name).includes(fold(term)))
+    .length;
 
 const matchesAlias = (term: string) =>
-  catalogHeroes.filter((hero: IHero) =>
-    fold(hero.alias).includes(fold(term)),
-  ).length;
+  catalogHeroes.filter((hero: IHero) => fold(hero.alias).includes(fold(term)))
+    .length;
 
 const matchesText = (field: keyof IHero, term: string) =>
   catalogHeroes.filter((hero: IHero) =>
@@ -87,9 +88,7 @@ describe('GET /api/heroes filtering', () => {
     ).length;
 
     // Act
-    const res = await request(app).get(
-      '/api/heroes?name=bruce&alias=batman',
-    );
+    const res = await request(app).get('/api/heroes?name=bruce&alias=batman');
 
     // Assert
     expect(res.status).toBe(200);
@@ -117,9 +116,7 @@ describe('GET /api/heroes filtering', () => {
     expect(res.status).toBe(200);
     expect(res.body.total_elements).toBe(expected);
     expect(res.body.total_pages).toBe(Math.ceil(expected / elementsPerPage));
-    expect(res.body.data.length).toBe(
-      Math.min(elementsPerPage, expected),
-    );
+    expect(res.body.data.length).toBe(Math.min(elementsPerPage, expected));
     expect(res.body.data.map((hero: IHero) => hero.slug)).toEqual(
       expectedSlugs,
     );
@@ -274,7 +271,9 @@ describe('GET /api/heroes filtering', () => {
 
   it('keeps the other filters when category is "all"', async () => {
     // Act: omitir "all" no puede desactivar el resto de los filtros (AND)
-    const res = await request(app).get('/api/heroes?category=all&status=active');
+    const res = await request(app).get(
+      '/api/heroes?category=all&status=active',
+    );
 
     // Assert
     expect(res.status).toBe(200);

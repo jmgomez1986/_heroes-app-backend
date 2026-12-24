@@ -2,10 +2,10 @@ import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { app } from '../server';
-import { User } from '../models';
-import { decodedJWT } from '../utils/jwt';
-import { hashPassword } from '../utils/auth';
+import { app } from '../../../server';
+import { User } from '../../../models';
+import { decodedJWT } from '../../../utils/jwt';
+import { hashPassword } from '../../../utils/auth';
 
 let mongo: MongoMemoryServer;
 
@@ -57,8 +57,14 @@ describe('POST /api/auth/login', () => {
   });
 
   it.each([
-    ['unknown email', { email: 'otro@gmail.com', password: credentials.password }],
-    ['wrong password', { email: credentials.email, password: 'OtraPassword123!' }],
+    [
+      'unknown email',
+      { email: 'otro@gmail.com', password: credentials.password },
+    ],
+    [
+      'wrong password',
+      { email: credentials.email, password: 'OtraPassword123!' },
+    ],
   ])('returns the same uniform 401 for %s', async (_label, body) => {
     const res = await request(app).post('/api/auth/login').send(body);
 

@@ -2,10 +2,10 @@ import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import { app } from '../server';
-import { Hero } from '../models/Hero';
-import { catalogHeroes, seedHeroes } from '../data/catalog';
-import { IHero } from '../dtos/hero.dto';
+import { app } from '../../../server';
+import { Hero } from '../../../models/Hero';
+import { catalogHeroes, seedHeroes } from '../../../data/catalog';
+import { IHero } from '../../../dtos/hero.dto';
 
 let mongo: MongoMemoryServer;
 
@@ -77,7 +77,7 @@ describe('GET /api/heroes', () => {
     expect(res.body.total_pages).toBe(totalPages);
     expect(res.body.data.length).toBe(catalogHeroes.length % elementsPerPage);
     expect(res.body.data.map((hero: IHero) => hero.slug)).toEqual(
-      catalogHeroes.slice(20, 30).map((h) => h.slug),
+      catalogHeroes.slice(20, 30).map((h: IHero) => h.slug),
     );
   });
 
